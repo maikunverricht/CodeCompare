@@ -2547,7 +2547,7 @@ WBMarke.start({ziel:'#main',schritt:function(){return '5r';}});
 /* Zeit-Lasche (seit 07.12.2026). Unter der Notiz-Lasche am rechten Rand und Alt+Z in
    jedem Produktiv-Werkzeug: Issue wählen, Timer starten und stoppen oder 5 · 15 · 30 min
    buchen. Gebucht wird über den gemeinsamen Eingang 'wb-zeit-eingang'; die Zeiterfassung
-   im KapazitätenPlaner übernimmt ihn (Start und Stopp zur vermerkten Uhrzeit). Liest nur
+   (KapazitaetenPlaner/zeit.html, seit 07.12.2026 eigenes Werkzeug) übernimmt ihn (Start und Stopp zur vermerkten Uhrzeit). Liest nur
    die Lesekopie des Planers, den laufenden Timer und die Buchungen, schreibt nur den
    Eingang. Im Kontor als Rahmen zeigt nur das Kontor die Lasche. */
 (function(){
@@ -2693,7 +2693,7 @@ WBMarke.start({ziel:'#main',schritt:function(){return '5r';}});
     var b = feld.querySelector('[data-los]');
     b.className = z ? 'stopp' : 'voll'; b.textContent = z ? '■ Stoppen' : '▶ Starten';
     var n = offen().length;
-    feld.querySelector('.wbz-fuss').textContent = (n ? n + ' vorgemerkt · ' : '') + 'Die Zeiterfassung im KapazitätenPlaner übernimmt es beim nächsten Öffnen.';
+    feld.querySelector('.wbz-fuss').textContent = (n ? n + ' vorgemerkt · ' : '') + 'Die Zeiterfassung übernimmt es beim nächsten Öffnen.';
   }
   function auf(opt){
     fuerW = (opt && opt.w) || (typeof window.WBSchnellKontext === 'function' && window.WBSchnellKontext()) || null;
