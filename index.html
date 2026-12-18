@@ -2,6 +2,7 @@
 <html lang="de" data-theme="dark">
 <head>
 <meta charset="utf-8">
+<script>/* Im Arbeitsplatz eingebettet (?im=arbeitsplatz, seit 18.12.2026, Maik): keine eigene Kopfzeile – Marke, Uhrzeit, Hell/Dunkel, Lizenz und Werkbank führt dort der Arbeitsplatz; hier bleiben nur die eigenen Knöpfe als schmale Leiste. */try{if(/[?&]im=arbeitsplatz(&|$)/.test(location.search)&&window.parent!==window){document.documentElement.classList.add("im-ap");/* Hell/Dunkel stellt dann der Arbeitsplatz um – hier folgen */addEventListener("storage",function(e){if((e.key==="wb-theme"||e.key==="wb-cockpit-theme")&&(e.newValue==="light"||e.newValue==="dark"))document.documentElement.setAttribute("data-theme",e.newValue);});}}catch(e){}</script>
 <!-- Sicherheitsregel (seit 11.10.2026): Code, Schrift und Daten nur aus dieser Datei bzw.
      derselben Herkunft. Siehe lizenz.md, „Sicherheit der Herkunft“. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob:; frame-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
@@ -47,6 +48,14 @@ html[data-theme="light"]{--amber-text:#8A5A00;--teal-text:#0F6E5E}
 .xdi-err{padding:10px 12px;border:1px solid #D2484F;border-radius:12px;font-size:12px;white-space:pre-wrap}
 .xdi-leer{padding:8px 12px;font-size:12px;color:var(--text-2)}
 #xout{display:flex;flex-direction:column;gap:12px}
+
+/* ── Im Arbeitsplatz (html.im-ap, seit 18.12.2026): schmale Leiste nur mit den eigenen Knöpfen ── */
+html.im-ap .nav .brand,html.im-ap .nav .nav-tag,html.im-ap .nav .clock,html.im-ap .nav #themeBtn,
+html.im-ap .nav a[href*="WerkbankUnverricht"],html.im-ap .nav [data-wb-lizenz]{display:none!important}
+html.im-ap .nav-in{width:max-content;max-width:100%;margin-right:0;height:44px;padding:0 5px;gap:6px}
+html.im-ap .nav-r{margin-left:0}
+html.im-ap .nav:not(:has(.nav-r > :not([hidden]):not(.clock):not(#themeBtn):not([href*="WerkbankUnverricht"]):not([data-wb-lizenz]))){display:none}
+html.im-ap #app{padding-top:14px}   /* Kopfzeile fällt im Arbeitsplatz ganz weg */
 </style>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>CodeCompare · Review Funktionsentwurf · Kontor</title>
@@ -1190,6 +1199,7 @@ html[data-theme="light"] .moon{display:none}
     b.type = 'button';
     b.className = cfg.fussKlasse || 'pill sm';
     b.textContent = lage && lage.status === 'frei' ? 'Lizenz' : 'Freischalten';
+    b.setAttribute('data-wb-lizenz', '');   /* im Arbeitsplatz ausgeblendet (html.im-ap) */
     b.addEventListener('click', dialogAuf);
     /* Vor den letzten Eintrag – der ist in allen Werkzeugen der Verweis
        nach draußen, und davor gehört der Lizenzknopf hin. */
