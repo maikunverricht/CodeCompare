@@ -49,6 +49,8 @@ html[data-theme="light"]{--amber-text:#8A5A00;--teal-text:#0F6E5E}
 .xdi-leer{padding:8px 12px;font-size:12px;color:var(--text-2)}
 #xout{display:flex;flex-direction:column;gap:12px}
 
+/* Review 18.12.2026: „Lizenziert für …“ lag im Arbeitsplatz über der Prozessleiste – die Lizenz zeigt dort das Zahnrad */
+html.im-ap .wbl-band.wbl-ok{display:none!important}
 /* ── Im Arbeitsplatz (html.im-ap, seit 18.12.2026): schmale Leiste nur mit den eigenen Knöpfen ── */
 html.im-ap .nav .brand,html.im-ap .nav .nav-tag,html.im-ap .nav .clock,html.im-ap .nav #themeBtn,
 html.im-ap .nav a[href*="WerkbankUnverricht"],html.im-ap .nav [data-wb-lizenz]{display:none!important}
@@ -175,7 +177,7 @@ html[data-theme="light"] .moon{display:none}
   background:color-mix(in srgb,var(--amber) 13%,transparent);color:var(--amber-text,var(--amber))}
 .sb-icon svg{width:19px;height:19px;overflow:visible}
 .sb-logo .ttl{font-size:14px;font-weight:700;letter-spacing:-.01em;font-variation-settings:'wdth' 108;color:var(--text)}
-.sb-logo .ver{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--text-3);margin-top:1px}
+.sb-logo>div:last-child{min-width:0}.sb-logo .ver{font-family:var(--mono);font-size:11px;letter-spacing:.02em;color:var(--text-3);margin-top:1px;white-space:normal}
 .sb-scroll{flex:1;overflow-y:auto;padding:13px 12px}
 .sb-sec{font-family:var(--mono);font-size:11px;color:var(--text-3);font-weight:500;letter-spacing:.15em;
   padding:13px 8px 7px;text-transform:uppercase}
@@ -361,13 +363,13 @@ html[data-theme="light"] .moon{display:none}
     var st = document.createElement('style'); st.id = 'wbb-stil';
     st.textContent =
       '.wbb{position:fixed;left:14px;bottom:14px;z-index:2147482000;' +
-      'display:flex;align-items:center;gap:10px;white-space:nowrap;justify-content:center;max-width:calc(50vw - 160px);' +
+      'display:flex;align-items:center;gap:10px;white-space:nowrap;justify-content:center;max-width:calc(100vw - 28px);' +
       'padding:7px 8px 7px 14px;border-radius:999px;font:600 12.5px/1.25 var(--display,system-ui,sans-serif);' +
       'color:#1A1204;background:var(--amber,var(--accent,#F2B33D));' +
       'box-shadow:0 10px 30px -10px rgba(0,0,0,.55),0 0 0 3px color-mix(in srgb,var(--amber,var(--accent,#F2B33D)) 28%,transparent)}' +
       '.wbb .wbb-p{width:8px;height:8px;border-radius:50%;background:#1A1204;flex:none;animation:wbbP 1.8s ease-in-out infinite}' +
       '.wbb b{letter-spacing:.08em;text-transform:uppercase;font-size:11.5px}' +
-      '.wbb .wbb-t{font-weight:500;opacity:.85;overflow:hidden;text-overflow:ellipsis;min-width:0}' +
+      '.wbb .wbb-t{font-weight:500;opacity:.85;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:min(30vw,380px)}' +
       '.wbb b,.wbb button,.wbb .wbb-p{flex:none}' +
       '.wbb button{font:inherit;font-size:12px;cursor:pointer;border-radius:999px;padding:5px 11px;min-height:26px;' +
       'border:1px solid rgba(26,18,4,.35);background:rgba(255,255,255,.28);color:#1A1204}' +
@@ -396,9 +398,23 @@ html[data-theme="light"] .moon{display:none}
     });
     document.body.appendChild(el);
   }
+  /* Seit 18.12.2026 (Review): im Arbeitsplatz zeigt das Werkzeug kein eigenes Band mehr.
+     Es meldet den Zustand nach oben; der Arbeitsplatz zeigt ihn schmal im Werkzeugkopf und
+     ruft über WBBeispiel.tun('laden'|'leeren') zurück. So verdeckt nichts den Inhalt. */
+  var imAp = false, an0 = false, t0 = '';
+  try { imAp = /[?&]im=arbeitsplatz(&|$)/.test(location.search) && window.parent !== window && !!window.parent.document; } catch (e) { imAp = false; }
+  function melden() {
+    try { window.parent.postMessage({ typ:'wb-beispiel', an:an0, text:t0, laden:typeof o.laden === 'function', leeren:typeof o.leeren === 'function' }, location.origin); } catch (e) {}
+  }
   function setzen(an, opt) {
     o = opt || o || {};
     if (an && schaufenster()) an = false;
+    if (imAp) {
+      var t = an ? (o.text || '') : '';
+      if (an !== an0 || t !== t0) { an0 = !!an; t0 = t; melden(); }
+      document.documentElement.classList.toggle('wbb-an', an0);
+      return;
+    }
     if (!an) { if (el) { el.remove(); el = null; } return; }
     if (!document.body) { document.addEventListener('DOMContentLoaded', function () { setzen(an, o); }, { once: true }); return; }
     if (!el) bauen();
@@ -407,7 +423,9 @@ html[data-theme="light"] .moon{display:none}
     el.querySelector('[data-wbb="laden"]').hidden = typeof o.laden !== 'function';
     el.querySelector('[data-wbb="leeren"]').hidden = typeof o.leeren !== 'function';
   }
-  window.WBBeispiel = { setzen: setzen, an: function () { return !!el; } };
+  window.WBBeispiel = { setzen: setzen, an: function () { return imAp ? an0 : !!el; },
+    info: function () { return { an:imAp ? an0 : !!el, text:imAp ? t0 : (o.text || ''), laden:typeof o.laden === 'function', leeren:typeof o.leeren === 'function' }; },
+    tun: function (k) { var f = o[k]; if (typeof f === 'function') f(); } };
 })();
 /* ═══ WBBeispiel-Ende ═══ */
 </script>
@@ -444,7 +462,7 @@ html[data-theme="light"] .moon{display:none}
       <div class="sb-icon"><svg viewBox="15 5 90 102" aria-hidden="true"><path d="M26,16 V62 A34,34 0 0 0 94,62 V16" fill="none" stroke="currentColor" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><circle cx="60" cy="64" r="18.5" fill="currentColor"/></svg></div>
       <div>
         <div class="ttl">Review Funktionsentwurf</div>
-        <div class="ver">CodeCompare v1.6.0 · C-Code</div>
+        <div class="ver">CodeCompare v1.6.0 · <span style="white-space:nowrap">C-Code</span></div>
       </div>
     </div>
     <div class="sb-scroll">
