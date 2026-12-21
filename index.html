@@ -325,6 +325,7 @@ html[data-theme="light"] .moon{display:none}
 .kk .sg.ok{border-color:color-mix(in srgb,var(--teal) 50%,transparent)}
 .kk .sg.fehlt{border-color:var(--rot);color:var(--rot)}
 .csub .vsp{color:var(--amber)}
+.kk .kk-zu{font:inherit;font-size:11.5px;padding:2px 6px;border-radius:8px;border:1px solid var(--line);background:var(--void);color:var(--text);max-width:220px}
 
 .ban{display:inline-flex;align-items:center;padding:12px 20px;border-radius:13px}
 .ban.ok{background:var(--teal-weak);border:1px solid color-mix(in srgb,var(--teal) 42%,transparent)}
@@ -2103,6 +2104,19 @@ function kkAuswerten(ro, rm) {
   return { iid: iid, titel: a ? a.titel || '' : '', reqs: reqs, l4: l4, fns: fns, ohneL4: ohneL4, l4Offen: l4Offen, l4Woanders: l4Woanders,
     l4OhneFn: l4OhneFn, sigWarn: sigWarn, neuL4: neuL4, bekannt: bekannt, gruppen: !!Object.keys(gruppe).length };
 }
+function kkFnZuordnen(iid, id, fn){
+  /* Seit 21.12.2026: Funktions-Tag einer L4 setzen. Sofort in der Lesekopie, dauerhaft über den Eingang wb-anf-fn des Anforderungsbuchs. */
+  try {
+    const k = JSON.parse(localStorage.getItem('wb-anforderungsbuch-data') || 'null'), a = k && k.auftraege && k.auftraege[iid], r = a && (a.reqs || []).find(x => x.id === id);
+    if (!r) return false;
+    if (fn) r.fn = fn; else delete r.fn;
+    localStorage.setItem('wb-anforderungsbuch-data', JSON.stringify(k));
+    let l = []; try { l = JSON.parse(localStorage.getItem('wb-anf-fn') || '[]') || []; } catch (e) {}
+    l = l.filter(x => !(x.id === id && x.auftrag === iid)); l.push({ id, auftrag:iid, fn:fn || '', zeit:Date.now() });
+    localStorage.setItem('wb-anf-fn', JSON.stringify(l));
+    return true;
+  } catch (e) { return false; }
+}
 function kkBefund(text, ref, iid) {
   return window.WBBefund ? WBBefund.knopf({ text: text, ref: ref, k: 'SWE.3', iid: iid || undefined, link: '' }) : '';
 }
@@ -2117,7 +2131,7 @@ function kkZeigen() {
   if (e.fns.length) z.push('<div class="z"><b>Funktionen</b><span>' + e.fns.map(function (f) {
     return '<span class="fz">' + c(f.name) + '<span class="st ' + (f.status === 'neu' ? 'neu' : f.status === 'entfallen' ? 'ent' : 'ge') + '">' + f.status + '</span>' +
       (f.l4.length ? f.l4.map(function (r) { return '<span class="l4" title="' + esc(r.t || '') + '">' + esc(r.id) + '</span>'; }).join('')
-        : (e.iid ? '<span class="l4 fehlt">ohne L4</span>' + kkBefund(f.name + '() ' + f.status + ' ohne L4 in ' + e.iid, f.name, e.iid) : '')) +
+        : (e.iid ? '<span class="l4 fehlt">ohne L4</span>' + kkZuWahl(e, f) + kkBefund(f.name + '() ' + f.status + ' ohne L4 in ' + e.iid, f.name, e.iid) : '')) +
       f.sig.map(function (x) { return '<span class="sg ' + (x.ok ? 'ok' : 'fehlt') + '" title="' + (x.art === '+' ? 'neu im Code' : 'entfällt im Code') +
         (x.l4 ? ' · im Signal-Tag der L4' : '') + (x.gruppe ? ' · Signalgruppe ' + esc(x.gruppe) : '') + (x.ok ? '' : ' · weder im Signal-Tag der L4 noch in einer Signalgruppe') + '">' +
         x.art + ' ' + esc(x.m) + '</span>'; }).join('') + '</span>'; }).join('') + '</span></div>');
@@ -2134,6 +2148,19 @@ function kkZeigen() {
   var tu = e.fns.filter(function (f) { return f.status !== 'entfallen'; });
   if (tu.length && e.iid) z.push('<div class="z"><b>Testumfang ⑨</b><span>' + tu.map(function (f) { return c(f.name); }).join(', ') + ' – steht im TestcaseManager am Issue</span></div>');
   el.innerHTML = z.join(''); el.hidden = !z.length;
+  Array.prototype.forEach.call(el.querySelectorAll('[data-kkzu]'), function (s) {
+    s.onchange = function () { if (!s.value) return;
+      if (kkFnZuordnen(e.iid, s.value, s.dataset.kkzu)) { KK.erg = kkAuswerten(reduce(codes[0], vals), reduce(codes[1], vals));
+        ccStandSchreiben(dlines.filter(function (l) { return l.t === 'c'; }).length); kkZeigen(); } };
+  });
+}
+/* Lücke im Review schließen (seit 21.12.2026): eine L4 des Issues dieser Funktion zuordnen */
+function kkZuWahl(e, f) {
+  if (f.status === 'entfallen' || (window.WBTor && WBTor.zu && WBTor.zu()) || ccBsp) return '';
+  var k = e.l4.slice().sort(function (x, y) { return (kkN(x.fn) ? 1 : 0) - (kkN(y.fn) ? 1 : 0); });
+  if (!k.length) return '';
+  return '<select class="kk-zu" data-kkzu="' + esc(f.name) + '" aria-label="L4 zuordnen"><option value="">L4 zuordnen …</option>' + k.map(function (r) {
+    return '<option value="' + esc(r.id) + '">' + esc(r.id) + (kkN(r.fn) ? ' (bisher ' + esc(kkN(r.fn)) + ')' : '') + ' · ' + esc(String(r.t || '').slice(0, 60)) + '</option>'; }).join('') + '</select>';
 }
 window.addEventListener('storage', function (ev) {
   if (['wb-aktiver-auftrag', 'wb-anforderungsbuch-data', 'wb-schaltplan-data'].indexOf(ev.key) >= 0 && curStep === 2) {
