@@ -51,6 +51,9 @@ html[data-theme="light"]{--amber-text:#8A5A00;--teal-text:#0F6E5E}
 
 /* Review 18.12.2026: „Lizenziert für …“ lag im Arbeitsplatz über der Prozessleiste – die Lizenz zeigt dort das Zahnrad */
 html.im-ap .wbl-band.wbl-ok{display:none!important}
+/* ── Im Arbeitsplatz ohne eigenen Hintergrund (seit 21.12.2026, Maik: „hat immer noch einen Rahmen“): Verlauf, Lichtfelder und Raster
+   malt dort der Arbeitsplatz. Malt das Werkzeug sie selbst, zeichnet sich der Fensterrand als Rahmen ab. ── */
+html.im-ap,html.im-ap body{background:transparent!important}html.im-ap .bg{display:none!important}
 /* ── Im Arbeitsplatz (html.im-ap, seit 18.12.2026): schmale Leiste nur mit den eigenen Knöpfen ── */
 html.im-ap .nav .brand,html.im-ap .nav .nav-tag,html.im-ap .nav .clock,html.im-ap .nav #themeBtn,
 html.im-ap .nav a[href*="WerkbankUnverricht"],html.im-ap .nav [data-wb-lizenz]{display:none!important}
