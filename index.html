@@ -60,7 +60,7 @@ html.im-ap .nav:not(:has(.nav-r > :not([hidden]):not(.clock):not(#themeBtn):not(
 html.im-ap #app{padding-top:14px}   /* Kopfzeile fällt im Arbeitsplatz ganz weg */
 </style>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>CodeCompare · Review Funktionsentwurf · Kontor</title>
+<title>CodeCompare · Review Funktionsentwurf · Arbeitsplatz</title>
 <meta name="description" content="Funktionsneutrale Code-Änderungen prüfen: Systemkonstanten auflösen und Varianten vergleichen.">
 <meta name="theme-color" content="#06090E">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%2306090E'/%3E%3Cg%20transform='translate%2816%2016%29%20scale%280.19%29%20translate%28-60%20-56%29'%3E%3Cpath%20d='M26%2C16%20V62%20A34%2C34%200%200%200%2094%2C62%20V16'%20fill='none'%20stroke='%23EDF0F3'%20stroke-width='22'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3Ccircle%20cx='60'%20cy='64'%20r='18.5'%20fill='%23F2B33D'/%3E%3C/g%3E%3C/svg%3E">
@@ -428,12 +428,51 @@ html[data-theme="light"] .moon{display:none}
      ruft über WBBeispiel.tun('laden'|'leeren') zurück. So verdeckt nichts den Inhalt. */
   var imAp = false, an0 = false, t0 = '';
   try { imAp = /[?&]im=arbeitsplatz(&|$)/.test(location.search) && window.parent !== window && !!window.parent.document; } catch (e) { imAp = false; }
+  /* Seit 21.12.2026 (Ketten-Review, Maik): eine Beispiel-Kette für alle Werkzeuge im Arbeitsplatz.
+     Steht der Arbeitsplatz im Beispiel (Gerät ohne echte Lesekopien der Kette), legt er die Beispiel-Lesekopien
+     (Issues mit L1, aktives Issue, Anforderungsbuch mit L1–L4, Schaltplan) in sessionStorage „wb-ap-beispiel“.
+     Im Reiter liest das Werkzeug sie, solange der echte Wert fehlt. Schreiben in fremde Lesekopien und Eingänge
+     bleibt im Arbeitsspeicher; die eigene Lesekopie schreibt das Werkzeug echt (erster echter Import beendet das
+     Beispiel). Nicht in KapazitätenPlaner/Zeiterfassung (Quelle der Issues), NoteOS, IdeaHub, Belegungsplan. */
+  var kette = null;
+  (function () {
+    var wz = (location.pathname.split('/')[1] || '').toLowerCase();
+    if (!imAp || /^(kapazitaetenplaner|noteos|ideahub|belegungsplan)$/.test(wz)) return;
+    var P = window.Storage && Storage.prototype; if (!P) return;
+    var oGet = P.getItem, oSet = P.setItem, oDel = P.removeItem, schatten = {}, cache = null;
+    var EIGEN = { anforderungsbuch:'wb-anforderungsbuch-data', schaltplan:'wb-schaltplan-data' }[wz] || '';
+    var EINGANG = { 'wb-anf-fn':1, 'wb-anf-neu':1, 'wb-sif-neu':1, 'wb-produktiv-zuordnung':1, 'wb-zeit-eingang':1, 'wb-wirkkette-ergebnis':1 };
+    function demo() {
+      try { var r = sessionStorage.getItem('wb-ap-beispiel'); if (!r) return null;
+        if (!cache || cache.r !== r) cache = { r:r, d:JSON.parse(r) }; return cache.d; } catch (e) { return null; }
+    }
+    function hat(d, k) { return !!d && Object.prototype.hasOwnProperty.call(d, k); }
+    function fremd(k) { var d = demo(); return !!d && k !== EIGEN && (hat(d, k) || EINGANG[k]); }
+    P.getItem = function (k) {
+      if (this === localStorage) {
+        if (Object.prototype.hasOwnProperty.call(schatten, k) && demo()) return schatten[k];
+        var echt = oGet.call(this, k), d = demo();
+        if (echt === null && hat(d, k)) return d[k];
+        return echt;
+      }
+      return oGet.call(this, k);
+    };
+    P.setItem = function (k, v) { if (this === localStorage && fremd(k)) { schatten[k] = String(v); return; } return oSet.call(this, k, v); };
+    P.removeItem = function (k) { if (this === localStorage && fremd(k)) { schatten[k] = null; return; } return oDel.call(this, k); };
+    kette = function () { return !!demo(); };
+  })();
   function melden() {
     try { window.parent.postMessage({ typ:'wb-beispiel', an:an0, text:t0, laden:typeof o.laden === 'function', leeren:typeof o.leeren === 'function' }, location.origin); } catch (e) {}
   }
   function setzen(an, opt) {
     o = opt || o || {};
     if (an && schaufenster()) an = false;
+    /* Beispiel-Kette aus dem Arbeitsplatz: immer als Beispiel kennzeichnen; „Ausblenden“ beendet sie für die Sitzung */
+    if (imAp && kette && kette() && !schaufenster()) {
+      var eig = o; an = true;
+      o = { text:'Beispiel-Issue aus dem Arbeitsplatz · ' + (eig.text || 'wird nicht gespeichert'), laden:eig.laden,
+        leeren:function () { try { sessionStorage.setItem('wb-beispiel-aus', '1'); sessionStorage.removeItem('wb-ap-beispiel'); } catch (e) {} location.reload(); } };
+    }
     if (imAp) {
       var t = an ? (o.text || '') : '';
       if (an !== an0 || t !== t0) { an0 = !!an; t0 = t; melden(); }
@@ -565,9 +604,9 @@ html[data-theme="light"] .moon{display:none}
 
 <header class="nav">
   <div class="nav-in">
-    <a class="brand" href="https://maikunverricht.github.io/WerkbankUnverricht/">
+    <a class="brand" href="https://maikunverricht.github.io/Arbeitsplatz/">
       <span class="mark" aria-hidden="true"><svg viewBox="15 5 90 102"><path d="M26,16 V62 A34,34 0 0 0 94,62 V16" fill="none" stroke="currentColor" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><circle cx="60" cy="64" r="18.5" fill="var(--amber,#F2B33D)"/></svg></span>
-      <b>Kontor</b>
+      <b>Arbeitsplatz</b>
     </a>
     <span class="nav-tag">CodeCompare · Review Funktionsentwurf</span>
     <div class="nav-r">
@@ -785,6 +824,7 @@ html[data-theme="light"] .moon{display:none}
      Prüfschlüssel der Lizenzstelle ist eingetragen.
      ══════════════════════════════════════════════════════════════ -->
 <script>
+/* ═══ WBTor-Start: WBLizenz und WBTor (Lizenzprüfung) – gleich in allen Werkzeugen ═══ */
 /* ============================================================
    WBLizenz — Lizenzbaustein für das Kontor
    ------------------------------------------------------------
@@ -1450,6 +1490,7 @@ html[data-theme="light"] .moon{display:none}
 
   global.WBTor = WBTor;
 })(window);
+/* ═══ WBTor-Ende */
 </script>
 
 <script>
@@ -2363,19 +2404,19 @@ function resetAll() {
 
 // ── Init ───────────────────────────────────────────────────
 /* Ohne Lizenz: Beispielcode, die Felder sind schreibgeschützt. */
-var CC_BSP = ["/* SCRDos_Calc.c — Dosiermenge, Beispiel (frei erfunden) */\n#include \"SCRDos.h\"\n\n#define SCRDOS_MAXRATE  450u\n\nvoid SCRDos_Calc(void)\n{\n    uint16 rate = SCRDos_rBase;\n\n#if (SCRDOS_HEATER_SC == 1)\n    /* Tank noch kalt: nicht dosieren */\n    if (SCRDos_tTank < SCRDOS_TMIN) {\n        rate = 0u;\n    }\n#endif\n\n#if defined(SCRDOS_NOX2_SY)\n    rate = SCRDos_Corr(rate, NOx2_rRaw);\n#else\n    rate = SCRDos_Corr(rate, NOx1_rRaw);\n#endif\n\n    if (rate > SCRDOS_MAXRATE) {\n        rate = SCRDOS_MAXRATE;\n    }\n    SCRDos_rSet = rate;\n}\n", "/* SCRDos_Calc.c — Dosiermenge, Beispiel (frei erfunden) */\n#include \"SCRDos.h\"\n\n#define SCRDOS_MAXRATE  450u\n\nvoid SCRDos_Calc(void)\n{\n    uint16 rate = SCRDos_rBase;\n\n#if (SCRDOS_HEATER_SC == 1)\n    /* Tank noch kalt: nicht dosieren */\n    if (SCRDos_tTank < SCRDOS_TMIN) {\n        rate = 0u;\n    }\n#endif\n\n#if defined(SCRDOS_NOX2_SY)\n    rate = SCRDos_Corr(rate, NOx2_rRaw);\n#else\n    /* Rohsignal ohne zweiten Sensor vorher glätten */\n    rate = SCRDos_CorrFilt(rate, NOx1_rRaw, 4u);\n#endif\n\n    if (rate > SCRDOS_MAXRATE) {\n        rate = SCRDOS_MAXRATE;\n    }\n    SCRDos_rSet = rate;\n}\n"];
+var CC_BSP = ["/* SCR_Dos.c — Dosiermenge, Beispiel (frei erfunden) */\n#include \"SCRDos.h\"\n\n#define SCRDOS_MAXRATE  450u\n\nvoid SCRDos_CalcDem(void)\n{\n    uint16 rate = SCRDos_rBase;\n\n#if (SCRDOS_HEATER_SC == 1)\n    /* Tank noch kalt: nicht dosieren */\n    if (SCRDos_tTank < SCRDOS_TMIN) {\n        rate = 0u;\n    }\n#endif\n\n#if defined(SCRDOS_NOX2_SY)\n    rate = SCRDos_Corr(rate, NOx2_rRaw);\n#else\n    rate = SCRDos_Corr(rate, NOx1_rRaw);\n#endif\n\n    if (rate > SCRDOS_MAXRATE) {\n        rate = SCRDOS_MAXRATE;\n    }\n    SCRDos_rSet = rate;\n}\n", "/* SCR_Dos.c — Dosiermenge, Beispiel (frei erfunden) */\n#include \"SCRDos.h\"\n\n#define SCRDOS_MAXRATE  450u\n\nvoid SCRDos_CalcDem(void)\n{\n    uint16 rate = SCRDos_rBase;\n\n#if (SCRDOS_HEATER_SC == 1)\n    /* Tank noch kalt: nicht dosieren */\n    if (SCRDos_tTank < SCRDOS_TMIN) {\n        rate = 0u;\n    }\n#endif\n\n#if defined(SCRDOS_NOX2_SY)\n    rate = SCRDos_Corr(rate, NOx2_rRaw);\n#else\n    /* Rohsignal ohne zweiten Sensor vorher glätten */\n    rate = SCRDos_CorrFilt(rate, NOx1_rRaw, 4u);\n#endif\n\n    if (rate > SCRDOS_MAXRATE) {\n        rate = SCRDOS_MAXRATE;\n    }\n    SCRDos_rSet = rate;\n}\n"];
 WBTor.start(function(){
   if (WBTor.zu()) {
     [0, 1].forEach(function(i){
       var ta = document.getElementById('ta' + i);
       ta.readOnly = true;
       ta.title = 'Eigener Code nach dem Freischalten';
-      setCode(i, CC_BSP[i], i ? 'SCRDos_Calc_neu.c' : 'SCRDos_Calc.c', true);
+      setCode(i, CC_BSP[i], i ? 'SCR_Dos_neu.c' : 'SCR_Dos.c', true);
     });
   } else if (!codes[0] && !codes[1]) {
     /* Noch kein eigener Code: Beispiel zeigen, bis eine Datei kommt */
     ccBspSetzen = true;
-    [0, 1].forEach(function(i){ setCode(i, CC_BSP[i], i ? 'SCRDos_Calc_neu.c' : 'SCRDos_Calc.c', true); });
+    [0, 1].forEach(function(i){ setCode(i, CC_BSP[i], i ? 'SCR_Dos_neu.c' : 'SCR_Dos.c', true); });
     ccBspSetzen = false; ccBsp = true; ccBspZeigen(true);
   }
   updateFooter();
@@ -2503,17 +2544,18 @@ WBTor.start(function(){
       var s = S[sk]; if (!s) { el.hidden = true; return; } el.hidden = false;
       var folgt = sk !== k && !!S[k];
       if (au && s.kp && au.schritte && au.schritte[s.kp]) st = au.schritte[s.kp].status || '';
-      var w = WEITER[sk] && S[WEITER[sk]], f = FARBE[st], h = folgt ? S[k] : null, zu = folgt && s.id ? s : null;
+      /* seit 21.12.2026: ist der nächste Schritt dieses Werkzeug selbst, zeigt „weiter“ den danach */
+      var wk = WEITER[sk] === k ? WEITER[k] : WEITER[sk], w = wk && S[wk], f = FARBE[st], h = folgt ? S[k] : null, zu = folgt && s.id ? s : null;
       el.setAttribute('aria-label', (folgt ? 'Issue steht in ' : 'Prozessschritt ') + marke(s));
       var key = [k, sk, ak && ak.id, ak && ak.titel, st, w && w.name].join('|'); if (key === letzt) return; letzt = key;
       var wh = href(w), zh = href(zu);
       el.innerHTML =
         (folgt ? '<span class="wbm-is">Issue in</span>' : '')
         + '<span class="wbm-s"' + (f ? ' title="Schritt ' + esc(f[1]) + ' (KapazitätenPlaner)"' : '') + '><span class="wbm-d" style="background:' + (f ? f[0] : 'transparent') + ';' + (f ? '' : 'border:1px solid currentColor;opacity:.5') + '"></span><b>' + esc(marke(s)) + '</b></span>'
-        + '<span class="wbm-i">' + (ak && ak.id ? '<code>' + esc(ak.id) + '</code> ' + esc(ak.titel || '') + (f ? ' · ' + esc(f[1]) : '') : '<span class="wbm-k">kein aktives Issue – ' + (/[?&]im=arbeitsplatz(&|$)/.test(location.search) ? 'an der Uhr im Produktiv-Dashboard wählen' : 'im Kontor oder KapazitätenPlaner wählen') + '</span>') + '</span>'
+        + '<span class="wbm-i">' + (ak && ak.id ? '<code>' + esc(ak.id) + '</code> ' + esc(ak.titel || '') + (f ? ' · ' + esc(f[1]) : '') : '<span class="wbm-k">kein aktives Issue – ' + (/[?&]im=arbeitsplatz(&|$)/.test(location.search) ? 'an der Uhr im Produktiv-Dashboard wählen' : 'im Arbeitsplatz oder KapazitätenPlaner wählen') + '</span>') + '</span>'
         + (h ? '<span class="wbm-hier" title="Dieses Werkzeug gehört zu ' + esc(marke(h)) + '. Das Issue steht schon bzw. noch in ' + esc(marke(s)) + '.">hier: ' + esc(marke(h)) + ' · nachschlagen'
             + (zu ? (zh ? ' <a href="' + esc(zh) + '" data-wbm-zu="1">zu ' + esc(h.id && h.id === zu.id ? (zu.nr ? zu.nr + ' ' : '') + zu.name : zu.wz) + ' ↩</a>' : '') : '') + '</span>' : '')
-        + (w ? (wh ? '<a href="' + esc(wh) + '" data-wbm-weiter="' + esc(WEITER[sk]) + '">weiter: ' + esc(marke(w)) + ' →</a>' : '<span class="wbm-k">weiter: ' + esc(marke(w)) + '</span>') : '');
+        + (w ? (wh ? '<a href="' + esc(wh) + '" data-wbm-weiter="' + esc(wk) + '">weiter: ' + esc(marke(w)) + ' →</a>' : '<span class="wbm-k">weiter: ' + esc(marke(w)) + '</span>') : '');
       var a = el.querySelector('a[data-wbm-weiter]'); if (a) a.addEventListener('click', function(e){ oeffnen(w, e); });
       var b = el.querySelector('a[data-wbm-zu]'); if (b) b.addEventListener('click', function(e){ oeffnen(zu, e); });
     }
