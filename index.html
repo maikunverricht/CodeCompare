@@ -302,6 +302,31 @@ html[data-theme="light"] .moon{display:none}
 
 /* Step 2 Result */
 #res-ban{padding:16px 22px;border-bottom:1px solid var(--line);flex-shrink:0}
+/* Kette des Issues im Review (seit 21.12.2026, Maik): Stände aus dem Funktionsentwurf, Variante aus dem Schaltplan,
+   geänderte Funktionen gegen die L4, Signale gegen L4-Tags und Signalgruppen */
+.kk-fe{margin:14px 22px 0;padding:10px 14px;border:1px solid var(--line);border-radius:13px;background:var(--glass);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.kk-fe b{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);margin-right:4px}
+.kk-fe button{font:inherit;font-family:var(--mono);font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--void);color:var(--text);cursor:pointer}
+.kk-fe button:hover,.kk-fe button.an{border-color:var(--amber);background:var(--amber-weak)}
+.kk-fe .kk-s{color:var(--text-3);font-size:12px}
+.kk{margin-top:12px;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.5}
+.kk .z{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:baseline}
+.kk .z>b{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);font-weight:500}
+.kk .warn{color:var(--rot)}
+.kk code{font-family:var(--mono);font-size:12px}
+.kk .fz{display:inline-flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin:0 10px 4px 0}
+.kk .st{font-family:var(--mono);font-size:10.5px;padding:1px 7px;border-radius:999px;border:1px solid var(--line)}
+.kk .st.ge{border-color:var(--amber);color:var(--amber)}
+.kk .st.neu{border-color:var(--teal);color:var(--teal)}
+.kk .st.ent{border-color:var(--rot);color:var(--rot)}
+.kk .l4{font-family:var(--mono);font-size:11px;padding:1px 7px;border-radius:999px;background:var(--teal-weak);color:var(--teal)}
+.kk .l4.fehlt{background:var(--rot-weak);color:var(--rot)}
+.kk .sg{font-family:var(--mono);font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line)}
+.kk .sg.ok{border-color:color-mix(in srgb,var(--teal) 50%,transparent)}
+.kk .sg.fehlt{border-color:var(--rot);color:var(--rot)}
+.csub .vsp{color:var(--amber)}
+.kk .kk-zu{font:inherit;font-size:11.5px;padding:2px 6px;border-radius:8px;border:1px solid var(--line);background:var(--void);color:var(--text);max-width:220px}
+
 .ban{display:inline-flex;align-items:center;padding:12px 20px;border-radius:13px}
 .ban.ok{background:var(--teal-weak);border:1px solid color-mix(in srgb,var(--teal) 42%,transparent)}
 .ban.bad{background:var(--rot-weak);border:1px solid color-mix(in srgb,var(--rot) 45%,transparent)}
@@ -429,6 +454,110 @@ html[data-theme="light"] .moon{display:none}
 })();
 /* ═══ WBBeispiel-Ende ═══ */
 </script>
+<script>/* ═══ WBBefund-Block */
+/* WBBefund · Befund mit einem Tipp festhalten (seit 19.12.2026, Maik).
+   Ein Knopf „⚑“ direkt am Befund (Lücke im Anforderungsbuch, fehlgeschlagener Test im TestcaseManager)
+   öffnet zwei Wege: „Als Notiz“ legt eine To-do-Schnellnotiz am Issue ab (wb-schnellnotizen, landet im Notizbuch),
+   „Als Workitem“ merkt ein Workitem am Issue vor (wb-produktiv-zuordnung mit befund; der KapazitätenPlaner legt es an,
+   ab v3.77.0). Beides mit Verweis auf die Stelle. Im Beispielmodus wird nichts gespeichert.
+   Aufruf: WBBefund.knopf({ text:'L1 ohne muss/soll', ref:'RQ-12', k:'SWE.1', iid:'optional', link:'#auftraege/system' }) -> HTML */
+(function(){
+  'use strict';
+  var NOTIZ = 'wb-schnellnotizen', VERLAUF = 'wb-schnellnotizen-verlauf', VORMERK = 'wb-produktiv-zuordnung',
+      KP = 'wb-kapazitaetenplaner-auftraege', AKT = 'wb-aktiver-auftrag', FEST = 'wb-befunde-fest';
+  function lies(k, d){ try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+  function werkzeug(){ return (window.WBVerlauf && WBVerlauf.werkzeug) || (document.title.split('·')[0] || '').trim() || 'Werkzeug'; }
+  function hash(s){ var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+  function idVon(o){ return 'bf-' + hash(werkzeug() + '|' + (o.ref || '') + '|' + (o.text || '')); }
+  function beispiel(){ return document.documentElement.classList.contains('wbb-an') || !!(window.WBTor && WBTor.beispiel && (function(){ try { return WBTor.beispiel(); } catch (e) { return false; } })()); }
+  function issue(iid){
+    var kp = lies(KP, null), l = kp && Array.isArray(kp.auftraege) ? kp.auftraege : [], ak = lies(AKT, null), id = iid || (ak && ak.id) || '';
+    var a = id ? l.filter(function(x){ return x && x.id === id; })[0] : null;
+    return id ? { id:id, titel:(a && a.titel) || (ak && ak.id === id && ak.titel) || '', ich:(kp && kp.angemeldet) || '', bekannt:!!a } : null;
+  }
+  var CSS = '.wbbf{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:24px;height:22px!important;min-height:0!important;width:auto!important;padding:0 6px!important;margin-left:4px;border-radius:999px;'
+    + 'border:1px solid var(--line-strong,rgba(128,128,128,.35));background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;line-height:1}'
+    + '.wbbf:hover,.wbbf:focus-visible{border-color:var(--amber,#E0A21F);outline:none}.wbbf.fest{color:var(--mint,#2FA894);border-color:currentColor}'
+    + '.wbbf-m{position:fixed;z-index:2147483000;min-width:230px;max-width:320px;padding:6px;border-radius:12px;border:1px solid var(--line-strong,rgba(128,128,128,.35));'
+    + 'background:var(--surface-solid,var(--bg,#fff));color:var(--text,#1b1f24);box-shadow:0 12px 32px rgba(0,0,0,.22);font-size:13px;line-height:1.35}'
+    + '.wbbf-m p{margin:4px 8px 6px;color:var(--text-2,inherit);font-size:12px}.wbbf-m p b{color:var(--text,inherit)}'
+    + '.wbbf-m button{display:block;width:100%;text-align:left;padding:7px 9px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer;min-height:0}'
+    + '.wbbf-m button:hover:not(:disabled),.wbbf-m button:focus-visible{background:rgba(128,128,128,.14);outline:none}.wbbf-m button:disabled{opacity:.5;cursor:default}'
+    + '.wbbf-m button small{display:block;color:var(--text-2,inherit);font-size:11px}'
+    + '.wbbf-t{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483001;padding:8px 14px;border-radius:999px;background:#1f2630;color:#fff;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.25)}'
+    + '@media print{.wbbf{display:none}}';
+  function stil(){ if (document.getElementById('wbbf-css')) return; var st = document.createElement('style'); st.id = 'wbbf-css'; st.textContent = CSS; document.head.appendChild(st); }
+  function meldung(t){ var m = document.createElement('div'); m.className = 'wbbf-t'; m.setAttribute('role', 'status'); m.textContent = t; document.body.appendChild(m); setTimeout(function(){ m.remove(); }, 2600); }
+
+  function knopf(o){
+    stil(); o = o || {};
+    var f = lies(FEST, {})[idVon(o)], tit = f ? 'Schon festgehalten als ' + f.art + (f.iid ? ' an ' + f.iid : '') + ' – erneut tippen für mehr' : 'Befund festhalten: als Notiz oder Workitem am Issue';
+    return '<button type="button" class="wbbf' + (f ? ' fest' : '') + '" data-wbbf="' + esc(JSON.stringify({ text:o.text || '', ref:o.ref || '', k:o.k || '', iid:o.iid || '', link:o.link || '' })) + '" title="' + esc(tit) + '" aria-label="' + esc(tit) + '">⚑' + (f ? '✓' : '') + '</button>';
+  }
+  function stelle(o){ return werkzeug() + (o.ref ? ' · ' + o.ref : '') + (o.link ? ' (' + o.link + ')' : ''); }
+  function merken(o, art, iid){ var m = lies(FEST, {}); if (!m || typeof m !== 'object') m = {}; m[idVon(o)] = { art:art, iid:iid || '', t:Date.now() };
+    var ks = Object.keys(m); if (ks.length > 400) ks.sort(function(a, b){ return m[a].t - m[b].t; }).slice(0, ks.length - 400).forEach(function(k){ delete m[k]; });
+    try { localStorage.setItem(FEST, JSON.stringify(m)); } catch (e) {} }
+
+  function alsNotiz(o){
+    var is = issue(o.iid), text = 'Befund: ' + o.text + '\nStelle: ' + stelle(o);
+    var e = { id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t:Date.now(), text:text, w:werkzeug(), art:'To-do', befund:{ id:idVon(o), ref:o.ref || '', link:o.link || '' } };
+    if (is) e.auftrag = { id:is.id, titel:is.titel };
+    var l = lies(NOTIZ, []); if (!Array.isArray(l)) l = []; l.push(e);
+    try { localStorage.setItem(NOTIZ, JSON.stringify(l)); } catch (x) { meldung('Speichern ging nicht – Browser-Speicher voll?'); return false; }
+    try { var v = lies(VERLAUF, []); if (!Array.isArray(v)) v = []; v.push({ id:e.id, t:e.t, text:text.slice(0, 300), art:e.art, auftrag:e.auftrag }); localStorage.setItem(VERLAUF, JSON.stringify(v.slice(-60))); } catch (x) {}
+    try { var bc = new BroadcastChannel('werkbank'); bc.postMessage({ thema:'schnellnotiz', von:'befund', zeit:Date.now() }); bc.close(); } catch (x) {}
+    if (window.WBVerlauf) try { WBVerlauf.eintrag('notiz', 'Befund als Notiz: ' + o.text.slice(0, 80)); } catch (x) {}
+    merken(o, 'Notiz', is && is.id);
+    meldung('Als Notiz' + (is ? ' zu ' + is.id : '') + ' festgehalten – landet im Notizbuch');
+    return true;
+  }
+  function alsWorkitem(o){
+    var is = issue(o.iid); if (!is || !is.ich || !o.k) return false;
+    var v = lies(VORMERK, {}); if (!v || typeof v !== 'object' || Array.isArray(v)) v = {};
+    var l = Array.isArray(v[is.id]) ? v[is.id] : [], id = idVon(o);
+    if (l.some(function(x){ return x && x.befund && x.befund.id === id; })) { meldung('Ist schon als Workitem vorgemerkt'); return true; }
+    l.push({ k:o.k, ma:is.ich, am:new Date().toISOString(), befund:{ id:id, text:o.text.slice(0, 200), w:werkzeug(), ref:o.ref || '', link:o.link || '' } });
+    v[is.id] = l;
+    try { localStorage.setItem(VORMERK, JSON.stringify(v)); } catch (x) { meldung('Speichern ging nicht – Browser-Speicher voll?'); return false; }
+    if (window.WBVerlauf) try { WBVerlauf.eintrag('workitem', 'Befund als Workitem vorgemerkt: ' + is.id + ' ' + o.k); } catch (x) {}
+    merken(o, 'Workitem', is.id);
+    meldung('Workitem „Befund ' + o.k + '“ an ' + is.id + ' vorgemerkt – der Planer legt es an');
+    return true;
+  }
+
+  var menue = null;
+  function zu(){ if (menue) { menue.remove(); menue = null; } }
+  function auf(btn){
+    zu(); var o; try { o = JSON.parse(btn.getAttribute('data-wbbf')); } catch (e) { return; }
+    var is = issue(o.iid), bsp = beispiel(), grund = bsp ? 'Im Beispielmodus wird nichts gespeichert.' : !is ? 'Kein Issue gewählt – an der Uhr oder im Planer wählen.' : !is.ich ? 'Im Planer ist niemand angemeldet.' : !o.k ? '' : '';
+    menue = document.createElement('div'); menue.className = 'wbbf-m'; menue.setAttribute('role', 'menu'); menue._btn = btn;
+    menue.innerHTML = '<p><b>Befund festhalten</b><br>' + esc(o.text.length > 120 ? o.text.slice(0, 117) + '…' : o.text) + (o.ref ? ' · ' + esc(o.ref) : '') + '</p>'
+      + '<button type="button" role="menuitem" data-a="n"' + (bsp ? ' disabled' : '') + '>Als Notiz<small>To-do im Notizbuch' + (is ? ' · ' + esc(is.id) : ' · ohne Issue') + '</small></button>'
+      + '<button type="button" role="menuitem" data-a="w"' + (grund || !o.k ? ' disabled' : '') + '>Als Workitem<small>' + (grund ? esc(grund) : 'an ' + esc(is.id) + ' in ' + esc(o.k) + ' · für ' + esc(is.ich)) + '</small></button>';
+    document.body.appendChild(menue);
+    var r = btn.getBoundingClientRect(), w = menue.offsetWidth, h = menue.offsetHeight;
+    menue.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
+    menue.style.top = (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+    var erst = menue.querySelector('button:not(:disabled)'); if (erst) erst.focus();
+    menue.addEventListener('click', function(e){
+      var b = e.target.closest('button[data-a]'); if (!b || b.disabled) return;
+      var ok = b.getAttribute('data-a') === 'n' ? alsNotiz(o) : alsWorkitem(o);
+      zu(); if (ok) { btn.classList.add('fest'); btn.textContent = '⚑✓'; btn.title = 'Festgehalten'; }
+      try { btn.focus(); } catch (x) {}
+    });
+  }
+  document.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-wbbf]');
+    if (b) { e.preventDefault(); e.stopPropagation(); var war = menue && menue._btn === b; zu(); if (!war) auf(b); return; }
+    if (menue && !menue.contains(e.target)) zu();
+  }, true);
+  document.addEventListener('keydown', function(e){ if (menue && e.key === 'Escape') { e.preventDefault(); zu(); } });
+  addEventListener('scroll', zu, true); addEventListener('resize', zu);
+  window.WBBefund = { knopf:knopf, alsNotiz:alsNotiz, alsWorkitem:alsWorkitem };
+})();
+/* ═══ WBBefund-Ende */</script>
 </head>
 <body>
 
@@ -509,6 +638,7 @@ html[data-theme="light"] .moon{display:none}
 
   <!-- STEP 0 -->
   <div class="step on" id="s0" style="flex-direction:column">
+    <div class="kk-fe" id="kkFe" hidden></div>
     <div class="dz-wrap">
       <!-- Original -->
       <div class="dz">
@@ -619,6 +749,7 @@ html[data-theme="light"] .moon{display:none}
           <div class="ban-s" id="bans"></div>
         </div>
       </div>
+      <div class="kk" id="kk" hidden></div>
     </div>
     <div id="res-tabs">
       <button class="tab on" id="tab0" onclick="setTab(0)">⇄ Diff-Ansicht</button>
@@ -1441,7 +1572,7 @@ function evalExpr(expr, v) {
   e = e.replace(/\bdefined\s+(\w+)/g,            function(_, n){ return v[n] ? '1' : '0'; });
   // known constants → 1/0
   Object.keys(v).forEach(function(k){
-    e = e.replace(new RegExp('\\b' + k + '\\b', 'g'), v[k] ? '1' : '0');
+    e = e.replace(new RegExp('\\b' + k + '\\b', 'g'), typeof v[k] === 'number' ? String(v[k]) : (v[k] ? '1' : '0'));
   });
   // remaining bare identifiers (undefined macros) → 0  (C #if semantics)
   e = e.replace(/\b[A-Za-z_]\w*\b/g, '0');
@@ -1737,6 +1868,7 @@ function updateFooter() {
 // ── Config ─────────────────────────────────────────────────
 function goConfig() {
   consts.forEach(function(c){ if (vals[c] === undefined) vals[c] = true; });
+  kkVarianteVorbelegen();
   goStep(1);
   buildCards();
   updatePrev();
@@ -1783,12 +1915,13 @@ function buildCards() {
     var info = document.createElement('div');
     info.style.flex = '1';
     info.innerHTML = '<div class="cname">' + esc(c) + '</div>' +
-      '<div class="csub">' + (c.endsWith('_SC') ? 'System-Konfigurationskonstante' : 'System-Variantenkonstante') + '</div>';
+      '<div class="csub">' + (c.endsWith('_SC') ? 'System-Konfigurationskonstante' : 'System-Variantenkonstante') +
+      (KK.vonSp[c] !== undefined ? ' · <span class="vsp">aus dem Schaltplan: ' + esc(KK.vonSp[c]) + '</span>' : '') + '</div>';
 
     var badge = document.createElement('span');
     badge.className = 'cbadge ' + (on ? 'on' : 'off');
     badge.id = 'cbadge_' + c;
-    badge.textContent = on ? 'TRUE / 1' : 'FALSE / 0';
+    badge.textContent = typeof vals[c] === 'number' && vals[c] !== 0 && vals[c] !== 1 ? '= ' + vals[c] : (on ? 'TRUE / 1' : 'FALSE / 0');
 
     var tog = document.createElement('button');
     tog.className = 'tog ' + (on ? 'on' : 'off');
@@ -1805,7 +1938,7 @@ function buildCards() {
 }
 
 function toggleVal(c) {
-  vals[c] = !vals[c];
+  vals[c] = !vals[c]; delete KK.vonSp[c];
   var on = vals[c];
   var card  = document.getElementById('ccard_' + c);
   var badge = document.getElementById('cbadge_' + c);
@@ -1853,6 +1986,10 @@ function ccStandSchreiben(cnt) {
     var neu = { zeit: Date.now(), identisch: !hasDiff, abweichungen: cnt,
       a: { fc: ccFc(names[0]) || 'Original', datei: names[0] || '', version: ccVersion(codes[0], names[0]) },
       b: { fc: ccFc(names[1]) || 'Modifiziert', datei: names[1] || '', version: ccVersion(codes[1], names[1]) } };
+    /* Seit 21.12.2026: Review gegen die Kette des aktiven Issues; testumfang = geänderte Funktionen für Schritt ⑨ */
+    if (KK.erg) { neu.auftrag = KK.erg.iid; neu.funktionen = KK.erg.fns.map(function (f) { return { name: f.name, status: f.status, l4: f.l4.map(function (r) { return r.id; }) }; });
+      neu.ohneL4 = KK.erg.ohneL4; neu.l4OhneAenderung = KK.erg.l4Offen.map(function (r) { return r.id; });
+      neu.signale = KK.erg.sigWarn; neu.testumfang = KK.erg.fns.filter(function (f) { return f.status !== 'entfallen'; }).map(function (f) { return f.name; }); }
     var verlauf = (alt && Array.isArray(alt.verlauf) ? alt.verlauf : []).filter(function (v) {
       return !(v.a && v.b && v.a.datei === neu.a.datei && v.b.datei === neu.b.datei); });
     verlauf.unshift(neu);
@@ -1862,6 +1999,174 @@ function ccStandSchreiben(cnt) {
 }
 
 // ── Compare ────────────────────────────────────────────────
+
+// ── Kette des Issues (seit 21.12.2026, Maik) ───────────────
+/* 1 Stände aus dem Funktionsentwurf übernehmen (IndexedDB „wb-funktionsentwurf“, gleiche Herkunft),
+   3 Variante aus dem Schaltplan vorbelegen (Lesekopie wb-schaltplan-data → varianten),
+   2/4 geänderte Funktionen gegen die L4 und ihre Signale gegen L4-Tags und Signalgruppen prüfen,
+   5 Ergebnis mit Issue in wb-codecompare-stand (testumfang für den TestcaseManager), Befund ⚑. */
+var KK = { vonSp: {}, erg: null, fe: null };
+function kkJ(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+function kkN(s) { return String(s || '').replace(/\(\)$/, '').trim(); }
+function kkAktiv() { var a = kkJ('wb-aktiver-auftrag'); return a && a.id ? a : null; }
+function kkFeLesen() {
+  return new Promise(function (ok) {
+    try {
+      var r = indexedDB.open('wb-funktionsentwurf', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('kv'); };
+      r.onerror = function () { ok(null); };
+      r.onsuccess = function () {
+        try { var q = r.result.transaction('kv').objectStore('kv').get('data');
+          q.onsuccess = function () { ok(q.result || null); }; q.onerror = function () { ok(null); };
+        } catch (e) { ok(null); }
+      };
+    } catch (e) { ok(null); }
+  });
+}
+function kkFeZeigen() {
+  var el = document.getElementById('kkFe'); if (!el) return;
+  kkFeLesen().then(function (d) {
+    var A = d && Array.isArray(d.a) ? d.a : [], B = d && Array.isArray(d.b) ? d.b : [];
+    var paare = B.map(function (b) { var a = A.find(function (x) { return x.name === b.name; });
+      return { name: b.name, a: a ? a.text : '', b: b.text, st: !a ? 'neu' : a.text === b.text ? 'gleich' : 'geändert' }; })
+      .filter(function (x) { return x.st !== 'gleich' && !/\.(xml|arxml|pavast)$/i.test(x.name); });
+    KK.fe = paare;
+    if (!paare.length) { el.hidden = true; return; }
+    var w = d.wahl && d.wahl.datei;
+    el.innerHTML = '<b>Aus dem Funktionsentwurf</b>' + paare.map(function (x, i) {
+      return '<button type="button" data-kkfe="' + i + '"' + (names[0] === x.name.split('/').pop() && names[1] === names[0] + ' (Änderung)' ? ' class="an"' : '') + ' title="' + esc(x.name) + '">' +
+        esc(x.name.split('/').pop()) + ' · ' + x.st + (x.name === w ? ' ●' : '') + '</button>'; }).join('') +
+      '<span class="kk-s">Original und Änderung übernehmen statt neu laden</span>';
+    el.hidden = false;
+    Array.prototype.forEach.call(el.querySelectorAll('[data-kkfe]'), function (b) {
+      b.onclick = function () { var x = KK.fe[+b.dataset.kkfe], n = x.name.split('/').pop();
+        setCode(0, x.a, n, true); setCode(1, x.b, n + ' (Änderung)', true); kkFeZeigen(); };
+    });
+  });
+}
+function kkVarianteVorbelegen() {
+  var sp = kkJ('wb-schaltplan-data'), v = sp && sp.varianten; KK.vonSp = {};
+  if (!v) return;
+  consts.forEach(function (c) { if (v[c] === undefined || v[c] === '') return; var n = Number(v[c]);
+    if (isNaN(n)) return; vals[c] = n === 0 ? false : n === 1 ? true : n; KK.vonSp[c] = v[c]; });
+}
+/* Funktionen eines (reduzierten) C-Codes: Name → Rumpf ohne Kommentare, Leerraum vereinheitlicht */
+function kkFunktionen(code) {
+  var t = String(code || '').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ''), out = {}, m;
+  var re = /(^|[;}\n])\s*(?:[A-Za-z_][\w\s\*]*?[\s\*])?([A-Za-z_]\w*)\s*\(([^;{}]*?)\)\s*\{/g;
+  while ((m = re.exec(t))) {
+    var name = m[2]; if (/^(if|for|while|switch|return|sizeof|else|do)$/.test(name)) continue;
+    var i = re.lastIndex - 1, tiefe = 0, j = i;
+    for (; j < t.length; j++) { if (t[j] === '{') tiefe++; else if (t[j] === '}') { tiefe--; if (!tiefe) break; } }
+    var rumpf = t.slice(i, j + 1);
+    if (!ignoreT) out[name] = rumpf.replace(/\s+/g, ' ').trim();
+    else out[name] = rumpf.split('\n').filter(function (l) { return !containsTypeVar(l.trim()); }).join('\n').replace(/\s+/g, ' ').trim();
+    re.lastIndex = j + 1;
+  }
+  return out;
+}
+function kkWoerter(t) { var s = {}; (String(t || '').match(/\b[A-Za-z_]\w*\b/g) || []).forEach(function (w) { s[w] = true; }); return s; }
+function kkAuswerten(ro, rm) {
+  var a = kkAktiv(), iid = a ? String(a.id) : '', ab = kkJ('wb-anforderungsbuch-data'), sp = kkJ('wb-schaltplan-data');
+  var reqs = iid && ab && ab.auftraege && ab.auftraege[iid] ? ab.auftraege[iid].reqs || [] : [];
+  var l4 = reqs.filter(function (r) { return r.ebene === 4; });
+  /* bekannte Signale: Schaltplan (Prozesse, Funktionen, Interfaces) und Anforderungsbuch (Signalgruppen, Signal-Tags) */
+  var K = {}, gruppe = {};
+  ((sp && sp.comps) || []).forEach(function (c) { (c.procs || []).forEach(function (p) { (p.R || []).concat(p.W || []).forEach(function (x) { if (!/\(\)$/.test(x)) K[x] = true; }); }); });
+  Object.keys((sp && sp.funktionen) || {}).forEach(function (n) { var f = sp.funktionen[n]; (f.R || []).concat(f.W || []).forEach(function (x) { K[x] = true; }); });
+  ((sp && sp.interfaces) || []).concat((ab && ab.interfaces) || []).forEach(function (g) { (g.signale || []).forEach(function (x) { K[x] = true; if (!gruppe[x]) gruppe[x] = g.id + (g.name ? ' · ' + g.name : ''); }); });
+  reqs.forEach(function (r) { (r.sig || []).forEach(function (x) { K[x] = true; }); });
+  var bekannt = Object.keys(K).length > 0;
+  var istSig = function (w) { return bekannt ? !!K[w] : /^[A-Z][A-Za-z0-9]*_[a-z][A-Za-z0-9]*$/.test(w); };
+  var FA = kkFunktionen(ro), FB = kkFunktionen(rm), alle = {};
+  Object.keys(FA).concat(Object.keys(FB)).forEach(function (n) { alle[n] = true; });
+  var fns = [];
+  Object.keys(alle).sort().forEach(function (n) {
+    var st = FA[n] === undefined ? 'neu' : FB[n] === undefined ? 'entfallen' : FA[n] === FB[n] ? '' : 'geändert';
+    if (!st) return;
+    var wa = kkWoerter(FA[n]), wb = kkWoerter(FB[n]);
+    var plus = Object.keys(wb).filter(function (w) { return !wa[w] && istSig(w); }).sort(),
+        minus = Object.keys(wa).filter(function (w) { return !wb[w] && istSig(w); }).sort();
+    var meine = l4.filter(function (r) { return kkN(r.fn) === n; }), tags = {};
+    meine.forEach(function (r) { (r.sig || []).forEach(function (x) { tags[x] = true; }); });
+    var sig = plus.map(function (x) { return { m: x, art: '+' }; }).concat(minus.map(function (x) { return { m: x, art: '−' }; })).map(function (x) {
+      x.l4 = !!tags[x.m]; x.gruppe = gruppe[x.m] || ''; x.ok = x.l4 || !!x.gruppe; return x; });
+    fns.push({ name: n, status: st, l4: meine, sig: sig });
+  });
+  var geaendert = {}; fns.forEach(function (f) { geaendert[f.name] = true; });
+  var ohneL4 = fns.filter(function (f) { return !f.l4.length; }).map(function (f) { return f.name; });
+  var l4Offen = [], l4Woanders = [], l4OhneFn = [];
+  l4.forEach(function (r) { var n = kkN(r.fn); if (!n) { l4OhneFn.push(r); return; }
+    if (geaendert[n]) return; if (FA[n] !== undefined || FB[n] !== undefined) l4Offen.push(r); else l4Woanders.push(r); });
+  var sigWarn = [];
+  fns.forEach(function (f) { f.sig.forEach(function (x) { if (!x.ok) sigWarn.push({ fn: f.name, m: x.m, art: x.art }); }); });
+  var neuL4 = l4.filter(function (r) { return r.art === 'neu' && (FA[kkN(r.fn)] !== undefined || FB[kkN(r.fn)] !== undefined); });
+  return { iid: iid, titel: a ? a.titel || '' : '', reqs: reqs, l4: l4, fns: fns, ohneL4: ohneL4, l4Offen: l4Offen, l4Woanders: l4Woanders,
+    l4OhneFn: l4OhneFn, sigWarn: sigWarn, neuL4: neuL4, bekannt: bekannt, gruppen: !!Object.keys(gruppe).length };
+}
+function kkFnZuordnen(iid, id, fn){
+  /* Seit 21.12.2026: Funktions-Tag einer L4 setzen. Sofort in der Lesekopie, dauerhaft über den Eingang wb-anf-fn des Anforderungsbuchs. */
+  try {
+    const k = JSON.parse(localStorage.getItem('wb-anforderungsbuch-data') || 'null'), a = k && k.auftraege && k.auftraege[iid], r = a && (a.reqs || []).find(x => x.id === id);
+    if (!r) return false;
+    if (fn) r.fn = fn; else delete r.fn;
+    localStorage.setItem('wb-anforderungsbuch-data', JSON.stringify(k));
+    let l = []; try { l = JSON.parse(localStorage.getItem('wb-anf-fn') || '[]') || []; } catch (e) {}
+    l = l.filter(x => !(x.id === id && x.auftrag === iid)); l.push({ id, auftrag:iid, fn:fn || '', zeit:Date.now() });
+    localStorage.setItem('wb-anf-fn', JSON.stringify(l));
+    return true;
+  } catch (e) { return false; }
+}
+function kkBefund(text, ref, iid) {
+  return window.WBBefund ? WBBefund.knopf({ text: text, ref: ref, k: 'SWE.3', iid: iid || undefined, link: '' }) : '';
+}
+function kkZeigen() {
+  var el = document.getElementById('kk'), e = KK.erg; if (!el) return;
+  if (!e) { el.hidden = true; return; }
+  var z = [], c = function (n) { return '<code>' + esc(n) + '()</code>'; };
+  if (!e.iid) z.push('<div class="z"><b>Issue</b><span>Kein aktives Issue – die Prüfung gegen die L4 braucht eins (im Arbeitsplatz oder KapazitätenPlaner wählen).</span></div>');
+  else if (!e.reqs.length) z.push('<div class="z"><b>Issue</b><span>' + esc(e.iid) + ' hat im Anforderungsbuch noch keine L2–L4.</span></div>');
+  if (!hasDiff && e.neuL4.length) z.push('<div class="z"><b class="warn">Achtung</b><span class="warn">Identisch, aber das Issue hat neue L4 für diese Datei: ' +
+    e.neuL4.map(function (r) { return esc(r.id) + ' → ' + c(kkN(r.fn)); }).join(', ') + '. Ist die Änderung schon drin?</span></div>');
+  if (e.fns.length) z.push('<div class="z"><b>Funktionen</b><span>' + e.fns.map(function (f) {
+    return '<span class="fz">' + c(f.name) + '<span class="st ' + (f.status === 'neu' ? 'neu' : f.status === 'entfallen' ? 'ent' : 'ge') + '">' + f.status + '</span>' +
+      (f.l4.length ? f.l4.map(function (r) { return '<span class="l4" title="' + esc(r.t || '') + '">' + esc(r.id) + '</span>'; }).join('')
+        : (e.iid ? '<span class="l4 fehlt">ohne L4</span>' + kkZuWahl(e, f) + kkBefund(f.name + '() ' + f.status + ' ohne L4 in ' + e.iid, f.name, e.iid) : '')) +
+      f.sig.map(function (x) { return '<span class="sg ' + (x.ok ? 'ok' : 'fehlt') + '" title="' + (x.art === '+' ? 'neu im Code' : 'entfällt im Code') +
+        (x.l4 ? ' · im Signal-Tag der L4' : '') + (x.gruppe ? ' · Signalgruppe ' + esc(x.gruppe) : '') + (x.ok ? '' : ' · weder im Signal-Tag der L4 noch in einer Signalgruppe') + '">' +
+        x.art + ' ' + esc(x.m) + '</span>'; }).join('') + '</span>'; }).join('') + '</span></div>');
+  if (e.l4Offen.length) z.push('<div class="z"><b class="warn">L4 ohne Änderung</b><span>' + e.l4Offen.map(function (r) {
+    return '<span class="fz"><span class="l4 fehlt" title="' + esc(r.t || '') + '">' + esc(r.id) + '</span>' + c(kkN(r.fn)) + ' unverändert' +
+      kkBefund(r.id + ': ' + kkN(r.fn) + '() im Review unverändert – nicht umgesetzt?', r.id, e.iid) + '</span>'; }).join('') + '</span></div>');
+  if (e.l4Woanders.length) z.push('<div class="z"><b>Andere Dateien</b><span>' + e.l4Woanders.map(function (r) { return esc(r.id) + ' → ' + c(kkN(r.fn)); }).join(', ') + '</span></div>');
+  if (e.l4OhneFn.length) z.push('<div class="z"><b>L4 ohne Funktion</b><span>' + e.l4OhneFn.map(function (r) { return esc(r.id); }).join(', ') + ' – im Anforderungsbuch eine Funktion eintragen</span></div>');
+  if (e.sigWarn.length) z.push('<div class="z"><b class="warn">Signale</b><span>' + e.sigWarn.map(function (x) {
+    return '<span class="fz">' + x.art + ' <code>' + esc(x.m) + '</code> in ' + c(x.fn) + kkBefund('Signal ' + x.m + (x.art === '+' ? ' neu' : ' entfällt') + ' in ' + x.fn + '() ohne L4-Tag und Signalgruppe', x.m, e.iid) + '</span>'; }).join('') +
+    '<br><span style="color:var(--text-3)">weder im Signal-Tag der L4 noch in einer Signalgruppe</span></span></div>');
+  else if (e.fns.some(function (f) { return f.sig.length; })) z.push('<div class="z"><b>Signale</b><span>Alle neuen und entfallenen Zugriffe stehen in den L4 oder in einer Signalgruppe.</span></div>');
+  if (!e.bekannt) z.push('<div class="z"><b>Hinweis</b><span>Ohne Schaltplan und Signalgruppen erkennt das Review Signale nur am Namen.</span></div>');
+  var tu = e.fns.filter(function (f) { return f.status !== 'entfallen'; });
+  if (tu.length && e.iid) z.push('<div class="z"><b>Testumfang ⑨</b><span>' + tu.map(function (f) { return c(f.name); }).join(', ') + ' – steht im TestcaseManager am Issue</span></div>');
+  el.innerHTML = z.join(''); el.hidden = !z.length;
+  Array.prototype.forEach.call(el.querySelectorAll('[data-kkzu]'), function (s) {
+    s.onchange = function () { if (!s.value) return;
+      if (kkFnZuordnen(e.iid, s.value, s.dataset.kkzu)) { KK.erg = kkAuswerten(reduce(codes[0], vals), reduce(codes[1], vals));
+        ccStandSchreiben(dlines.filter(function (l) { return l.t === 'c'; }).length); kkZeigen(); } };
+  });
+}
+/* Lücke im Review schließen (seit 21.12.2026): eine L4 des Issues dieser Funktion zuordnen */
+function kkZuWahl(e, f) {
+  if (f.status === 'entfallen' || (window.WBTor && WBTor.zu && WBTor.zu()) || ccBsp) return '';
+  var k = e.l4.slice().sort(function (x, y) { return (kkN(x.fn) ? 1 : 0) - (kkN(y.fn) ? 1 : 0); });
+  if (!k.length) return '';
+  return '<select class="kk-zu" data-kkzu="' + esc(f.name) + '" aria-label="L4 zuordnen"><option value="">L4 zuordnen …</option>' + k.map(function (r) {
+    return '<option value="' + esc(r.id) + '">' + esc(r.id) + (kkN(r.fn) ? ' (bisher ' + esc(kkN(r.fn)) + ')' : '') + ' · ' + esc(String(r.t || '').slice(0, 60)) + '</option>'; }).join('') + '</select>';
+}
+window.addEventListener('storage', function (ev) {
+  if (['wb-aktiver-auftrag', 'wb-anforderungsbuch-data', 'wb-schaltplan-data'].indexOf(ev.key) >= 0 && curStep === 2) {
+    try { KK.erg = kkAuswerten(reduce(codes[0], vals), reduce(codes[1], vals)); } catch (e) {} kkZeigen(); }
+});
+
 function runCmp() {
   var ro = reduce(codes[0], vals);
   var rm = reduce(codes[1], vals);
@@ -1873,7 +2178,9 @@ function runCmp() {
   goStep(2);
 
   var cnt = dlines.filter(function(l){ return l.t === 'c'; }).length;
+  try { KK.erg = kkAuswerten(ro, rm); } catch (e) { KK.erg = null; console.warn(e); }
   ccStandSchreiben(cnt);
+  kkZeigen();
 
   // banner
   document.getElementById('ban').className = 'ban ' + (hasDiff ? 'bad' : 'ok');
@@ -1902,7 +2209,7 @@ function runCmp() {
     var on = !!vals[c];
     var s  = document.createElement('span');
     s.className = 'vb ' + (on ? 'on' : 'off');
-    s.textContent = c + '=' + (on ? '1' : '0');
+    s.textContent = c + '=' + (typeof vals[c] === 'number' ? vals[c] : (on ? '1' : '0'));
     fb.appendChild(s);
   });
 
@@ -1979,6 +2286,7 @@ var LABELS = ['Dateien laden', 'Konstanten', 'Vergleich'];
 
 function goStep(n) {
   curStep = n;
+  if (n === 0 && !(window.WBTor && WBTor.zu && WBTor.zu())) kkFeZeigen();
   if (window.xdiVerlassen) window.xdiVerlassen(); // XDI-Abgleich schliessen
 
   // show/hide steps
